@@ -50,3 +50,9 @@ tests/bench-results/
 
 # rnprobe_rtnode.py runtime state
 tools/rnode-probe/storage/
+
+# Sphinx documentation build artifacts
+sphinx/_build/
+sphinx/_generated/
+sphinx/api/_doxygen/
+.venv-docs/
