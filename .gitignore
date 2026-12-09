@@ -47,3 +47,6 @@ build/*
 
 # Bench load-harness output (tests/bench_load.py)
 tests/bench-results/
+
+# rnprobe_rtnode.py runtime state
+tools/rnode-probe/storage/

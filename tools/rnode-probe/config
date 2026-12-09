@@ -1,0 +1,22 @@
+[reticulum]
+  enable_transport = No
+  share_instance = No
+  instance_name = rnprobe-rtnode
+
+[logging]
+  loglevel = 3
+
+[interfaces]
+  [[RNode LoRa]]
+    type = RNodeInterface
+    enabled = yes
+    # Use ble:// for a bonded RNode, or /dev/ttyACM0 / /dev/ttyUSB0
+    port = ble://
+    frequency = 867500000
+    bandwidth = 125000
+    txpower = 22
+    spreadingfactor = 9
+    codingrate = 6
+    # If the transport node uses IFAC, set the same values here:
+    # network_name = <name>
+    # passphrase = <passphrase>
