@@ -459,6 +459,9 @@ namespace RNS {
 		static std::vector<PathEntry> select_all_paths(const Bytes& destination_hash);
 
 		// getters/setters
+		// Status bytes attached to the local rnstransport.probe destination's
+		// path-response announce. Set from the sketch; not persisted.
+		static void probe_app_data(const Bytes& data);
 		static inline void set_receive_packet_callback(Callbacks::receive_packet callback) { _callbacks._receive_packet = callback; }
 		static inline void set_transmit_packet_callback(Callbacks::transmit_packet callback) { _callbacks._transmit_packet = callback; }
 		static inline void set_filter_packet_callback(Callbacks::filter_packet callback) { _callbacks._filter_packet = callback; }
@@ -538,6 +541,11 @@ namespace RNS {
 		// for control purposes like path requests
 		static std::set<Destination> _control_destinations;
 		static std::set<Bytes> _control_hashes;
+
+		// Latest status payload and the probe destination hash, used to attach
+		// the payload to rnstransport.probe path responses only.
+		static Bytes _probe_app_data;
+		static Bytes _probe_destination_hash;
 
 		// Interfaces for communicating with
 		// local clients connected to a shared

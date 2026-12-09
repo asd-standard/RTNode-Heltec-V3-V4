@@ -79,6 +79,43 @@ void transmit(uint16_t size);
 void flush_queue();
 void pop_queue();
 
+#if defined(FIREWALL_MODE) && defined(HAS_RNS)
+// Compact status attached to the rnstransport.probe path-response announce.
+// Layout (20 bytes): magic 'R', version, battery %, battery mV (BE16),
+// state, flags, uptime s (BE32), SF, CR, bandwidth kHz (BE16), TXP,
+// frequency Hz (BE32). Kept small so the probe announce stays cheap.
+void update_probe_status() {
+  if (!RNS::Reticulum::probe_destination_enabled()) { return; }
+
+  RNS::Bytes s;
+  s.append((uint8_t)0x52);
+  s.append((uint8_t)0x01);
+  s.append((uint8_t)constrain((int)roundf(battery_percent), 0, 100));
+  uint16_t mv = (uint16_t)constrain((int)roundf(battery_voltage * 1000.0f), 0, 65535);
+  s.append((uint8_t)(mv >> 8));
+  s.append((uint8_t)(mv & 0xFF));
+  s.append(battery_state);
+  s.append((uint8_t)((battery_installed ? 0x01 : 0) | (battery_ready ? 0x02 : 0)));
+  uint32_t up = millis() / 1000;
+  s.append((uint8_t)(up >> 24));
+  s.append((uint8_t)(up >> 16));
+  s.append((uint8_t)(up >> 8));
+  s.append((uint8_t)up);
+  s.append((uint8_t)lora_sf);
+  s.append((uint8_t)lora_cr);
+  uint16_t bw = (uint16_t)(lora_bw / 1000);
+  s.append((uint8_t)(bw >> 8));
+  s.append((uint8_t)(bw & 0xFF));
+  s.append((uint8_t)lora_txp);
+  s.append((uint8_t)(lora_freq >> 24));
+  s.append((uint8_t)(lora_freq >> 16));
+  s.append((uint8_t)(lora_freq >> 8));
+  s.append((uint8_t)lora_freq);
+
+  RNS::Transport::probe_app_data(s);
+}
+#endif
+
 // WDT timeout
 #define WDT_TIMEOUT 60  // seconds
 
@@ -3309,6 +3346,17 @@ void loop() {
 
   #if HAS_PMU
     if (pmu_ready) update_pmu();
+  #endif
+
+  #if defined(FIREWALL_MODE) && defined(HAS_RNS)
+    {
+      static uint32_t last_probe_status_ms = 0;
+      uint32_t now_ms = millis();
+      if (last_probe_status_ms == 0 || now_ms - last_probe_status_ms >= 5000) {
+        last_probe_status_ms = now_ms;
+        update_probe_status();
+      }
+    }
   #endif
 
   #if HAS_BLUETOOTH || HAS_BLE == true

@@ -113,6 +113,8 @@ static void flatset_insert(std::vector<Bytes>& vec, const Bytes& key) {
 
 /*static*/ std::set<Destination> Transport::_control_destinations;
 /*static*/ std::set<Bytes> Transport::_control_hashes;
+/*static*/ Bytes Transport::_probe_app_data;
+/*static*/ Bytes Transport::_probe_destination_hash;
 /*static*/ std::map<Bytes, Bytes> Transport::_pending_local_path_requests;
 
 /*static*/ double Transport::_start_time				= 0.0;
@@ -325,6 +327,14 @@ static void fit_link_request_mtu(const Packet& request, const Interface& onward,
 /*static*/ size_t Transport::_last_memory = 0;
 /*static*/ size_t Transport::_last_flash = 0;
 
+/*static*/ void Transport::probe_app_data(const Bytes& data) {
+	// Attached to rnstransport.probe path responses. Keep it small enough
+	// for a LoRa announce; the sketch's status payload is 20 bytes.
+	if (data.size() <= 64) {
+		_probe_app_data = data;
+	}
+}
+
 /*static*/ void Transport::start(const Reticulum& reticulum_instance) {
 	INFO("Transport starting...");
 	_jobs_running = true;
@@ -422,8 +432,9 @@ static void fit_link_request_mtu(const Packet& request, const Interface& onward,
 			Destination probe_destination(_identity, Type::Destination::IN, Type::Destination::SINGLE, APP_NAME, "probe");
 			probe_destination.accepts_links(false);
 			probe_destination.set_proof_strategy(Type::Destination::PROVE_ALL);
+			_probe_destination_hash = probe_destination.hash();
 			DEBUG("Created probe responder destination " + probe_destination.hash().toHex());
-			probe_destination.announce();
+			probe_destination.announce(_probe_app_data);
 			NOTICE("Transport Instance will respond to probe requests on " + probe_destination.toString());
 		}
 
@@ -3783,7 +3794,13 @@ will announce it.
 	if (iter != _destinations.end()) {
 		auto& local_destination = (*iter).second;
 #endif
-		local_destination.announce({Bytes::NONE}, true, attached_interface, tag);
+		// Attach the sketch's status payload to the probe destination's
+		// path response. All other local destinations keep empty app_data.
+		Bytes app_data = {Bytes::NONE};
+		if (local_destination.hash() == _probe_destination_hash) {
+			app_data = _probe_app_data;
+		}
+		local_destination.announce(app_data, true, attached_interface, tag);
 		DEBUG("Answering path request for destination " + destination_hash.toHex() + interface_str + ", destination is local to this system");
 	}
 	else if ((true) && has_path(destination_hash)) {
